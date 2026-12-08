@@ -7,3 +7,6 @@
 
 .privacy{border-left:3px solid var(--accent)}.privacy p{margin:5px 0 10px}.confirm{align-items:flex-start;font-size:15px}.confirm input{accent-color:var(--accent);width:20px;height:20px;flex-shrink:0}button.danger{border-color:#98606a}
 .install-panel strong{font-size:14px;color:var(--accent)}.install-panel button{font-size:14px}.install-panel .note{line-height:1.55}
+
+/* Prevent iOS rubber-band gestures on the drawing surface; page remains scrollable. */
+#ink,#screen{touch-action:none;overscroll-behavior:contain;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}html{overscroll-behavior-y:none}

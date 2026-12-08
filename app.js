@@ -28,5 +28,76 @@ function point(e){const r=ink.getBoundingClientRect();return {x:Math.max(0,Math.
 function path(pts){if(!pts.length)return;ic.beginPath();ic.moveTo(pts[0].x,pts[0].y);for(const p of pts.slice(1))ic.lineTo(p.x,p.y);ic.stroke()}
 function paint(m){const p=m.p[0],q=m.p.at(-1);ic.strokeStyle=ic.fillStyle=m.color;ic.lineWidth=Math.max(2,ink.width/240);ic.lineCap='round';ic.lineJoin='round';if(m.tool==='pen'||m.tool==='line')path(m.p);else if(m.tool==='circle'){ic.beginPath();ic.ellipse((p.x+q.x)/2,(p.y+q.y)/2,Math.max(.1,Math.abs(p.x-q.x)/2),Math.max(.1,Math.abs(p.y-q.y)/2),0,0,2*Math.PI);ic.stroke()}else if(m.tool==='arrow'){path(m.p);const a=Math.atan2(q.y-p.y,q.x-p.x),l=Math.max(9,ink.width/45);path([{x:q.x-l*Math.cos(a-.5),y:q.y-l*Math.sin(a-.5)},q,{x:q.x-l*Math.cos(a+.5),y:q.y-l*Math.sin(a+.5)}])}else if(m.tool==='angle'){path(m.p);for(const v of m.p){ic.beginPath();ic.arc(v.x,v.y,3,0,2*Math.PI);ic.fill()}if(m.p.length===3){const [a,b,c]=m.p,u={x:a.x-b.x,y:a.y-b.y},v={x:c.x-b.x,y:c.y-b.y},n=Math.hypot(u.x,u.y)*Math.hypot(v.x,v.y);if(n>0){let aa=Math.atan2(u.y,u.x),bb=Math.atan2(v.y,v.x),d=((bb-aa+3*Math.PI)%(2*Math.PI))-Math.PI;ic.beginPath();ic.arc(b.x,b.y,Math.max(8,Math.min(24,Math.hypot(u.x,u.y)/2,Math.hypot(v.x,v.y)/2)),aa,aa+d,d<0);ic.stroke();ic.font=`bold ${Math.max(13,ink.width/35)}px system-ui`;ic.strokeStyle='#080b10';ic.lineWidth=4;let label=Math.round(Math.acos(Math.max(-1,Math.min(1,(u.x*v.x+u.y*v.y)/n)))*180/Math.PI)+'°';ic.strokeText(label,b.x+9,b.y-9);ic.fillText(label,b.x+9,b.y-9)}}}}
 function redrawInk(){ic.clearRect(0,0,ink.width,ink.height);marks.forEach(paint);if(draft)paint(draft);if(anglePts.length)paint({tool:'angle',p:anglePts,color:$('color').value})}
-ink.addEventListener('pointerdown',e=>{if(!shown||drawing)return;e.preventDefault();if(mode!=='paused')pause();const p=point(e);if(tool==='angle'){anglePts.push(p);if(anglePts.length===3){marks.push({tool,p:[...anglePts],color:$('color').value});anglePts=[]}redrawInk();return}drawing=true;ink.setPointerCapture(e.pointerId);draft={tool,color:$('color').value,p:[p,p]};redrawInk()});ink.addEventListener('pointermove',e=>{if(!drawing||!draft)return;const p=point(e);if(tool==='pen')draft.p.push(p);else draft.p[1]=p;redrawInk()});function endDraw(e){if(!drawing||!draft)return;if(e.type==='pointerup'){const p=point(e);if(tool==='pen')draft.p.push(p);else draft.p[1]=p;marks.push(draft)}draft=null;drawing=false;redrawInk()}ink.addEventListener('pointerup',endDraw);ink.addEventListener('pointercancel',endDraw);document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;anglePts=[];draft=null;drawing=false;document.querySelectorAll('[data-tool]').forEach(x=>x.setAttribute('aria-pressed',x===b));redrawInk()});$('undo').onclick=()=>{if(anglePts.length)anglePts.pop();else marks.pop();redrawInk()};$('clear').onclick=resetMarks;
+// Touch drawing is handled separately on devices with native Touch Events.
+// Cancel browser panning on the canvas itself, not on the document.
+let touchId=null, pointerId=null;
+const nativeTouch=('ontouchstart' in window);
+function beginStroke(e){
+  if(!shown||drawing)return false;
+  if(mode!=='paused')pause();
+  const p=point(e);
+  if(tool==='angle'){
+    anglePts.push(p);
+    if(anglePts.length===3){marks.push({tool,p:[...anglePts],color:$('color').value});anglePts=[]}
+    redrawInk();return true;
+  }
+  drawing=true;draft={tool,color:$('color').value,p:[p,p]};redrawInk();return true;
+}
+function moveStroke(e){
+  if(!drawing||!draft)return;
+  const p=point(e);
+  if(tool==='pen')draft.p.push(p);else draft.p[1]=p;
+  redrawInk();
+}
+function finishStroke(e,commit){
+  if(drawing&&draft&&commit){
+    const p=point(e);
+    if(tool==='pen')draft.p.push(p);else draft.p[1]=p;
+    marks.push(draft);
+  }
+  draft=null;drawing=false;redrawInk();
+}
+function preventPan(e){if(e.cancelable)e.preventDefault()}
+function findTouch(list,id){return Array.from(list).find(t=>t.identifier===id)}
+ink.addEventListener('touchstart',e=>{
+  if(!nativeTouch)return;
+  if(!shown&&touchId===null)return;
+  preventPan(e);
+  if(touchId!==null||pointerId!==null)return;
+  const t=e.changedTouches[0];if(!t)return;
+  if(beginStroke(t))touchId=t.identifier;
+},{passive:false});
+ink.addEventListener('touchmove',e=>{
+  if(!nativeTouch||touchId===null)return;
+  preventPan(e);
+  const t=findTouch(e.touches,touchId);if(t)moveStroke(t);
+},{passive:false});
+function endTouch(e){
+  if(!nativeTouch||touchId===null)return;
+  const t=findTouch(e.changedTouches,touchId);
+  if(!t)return;
+  preventPan(e);
+  touchId=null;finishStroke(t,e.type==='touchend');
+}
+ink.addEventListener('touchend',endTouch,{passive:false});
+ink.addEventListener('touchcancel',endTouch,{passive:false});
+ink.addEventListener('pointerdown',e=>{
+  if(nativeTouch&&e.pointerType==='touch')return;
+  if(pointerId!==null||touchId!==null||!shown||e.button!==0)return;
+  preventPan(e);
+  if(beginStroke(e)){pointerId=e.pointerId;try{ink.setPointerCapture(e.pointerId)}catch{}}
+});
+ink.addEventListener('pointermove',e=>{if(e.pointerId===pointerId){preventPan(e);moveStroke(e)}});
+function endPointer(e){
+  if(e.pointerId!==pointerId)return;
+  pointerId=null;finishStroke(e,e.type==='pointerup');
+}
+ink.addEventListener('pointerup',endPointer);
+ink.addEventListener('pointercancel',endPointer);
+ink.addEventListener('lostpointercapture',endPointer);
+function releaseDrawing(){touchId=null;pointerId=null;draft=null;drawing=false}
+window.addEventListener('sportanalyse:reset',releaseDrawing);
+window.addEventListener('pagehide',releaseDrawing);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseDrawing()});
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;anglePts=[];draft=null;drawing=false;document.querySelectorAll('[data-tool]').forEach(x=>x.setAttribute('aria-pressed',x===b));redrawInk()});$('undo').onclick=()=>{if(anglePts.length)anglePts.pop();else marks.pop();redrawInk()};$('clear').onclick=resetMarks;
 updateButtons();navigator.mediaDevices?.addEventListener?.('devicechange',()=>{if(stream)cameras()});if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)status('Kamerazugriff hier nicht verfügbar. Öffne die veröffentlichte HTTPS-Adresse direkt in Safari, Chrome oder Edge.',true);
