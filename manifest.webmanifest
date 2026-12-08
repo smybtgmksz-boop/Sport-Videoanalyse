@@ -1,0 +1,4 @@
+{
+  "id": "./", "name": "Sport – Videoanalyse", "short_name": "Sportanalyse", "lang": "de", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#10151d", "theme_color": "#10151d", "description": "Lokale Bewegungsanalyse für den Sportunterricht, ohne Schülerkonto oder Video-Upload.",
+  "icons": [ {"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"}, {"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}, {"src":"maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"} ]
+}
