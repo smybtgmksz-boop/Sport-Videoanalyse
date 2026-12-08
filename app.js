@@ -23,7 +23,7 @@ async function changeCamera(){if(starting)return;if(stream){stop();await start()
 $('camera').onchange=changeCamera;
 $('flip').onclick=()=>{const sel=$('camera');const target=(sel.value==='@user'||(sel.value!=='@environment'&&facing==='user'))?'environment':'user';sel.value='@'+target;if(stream){stop();start()}else start()};
 if(mobile)$('camera').value='@environment';
-$('live').onclick=()=>switchMode('delay');$('pause').onclick=pause;$('back').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('rewind').onclick=()=>seek(cursor-5000);$('play').onclick=()=>{if(!frames.length)return;if(mode==='play'){pause();return}switchMode('play')};$('delay').oninput=()=>{$('delayValue').textContent=$('delay').value+' s';if(stream)switchMode('delay')};$('speed').onchange=updateButtons;$('timeline').oninput=()=>{if(frames.length)seek(activeFrames()[0].t+ +$('timeline').value*1000)};$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if($('app').requestFullscreen)await $('app').requestFullscreen();else throw Error('unsupported')}catch(e){const on=$('app').classList.toggle('focus-mode');$('full').textContent=on?'⛶ Normalansicht':'⛶ Vollbild';status(on?'Große Videoansicht aktiv. Browserleiste ggf. weiterhin sichtbar.':'Normalansicht aktiv.')}};document.addEventListener('fullscreenchange',()=>{$('full').textContent=document.fullscreenElement?'⛶ Vollbild verlassen':'⛶ Vollbild'});window.addEventListener('pagehide',stop);document.addEventListener('visibilitychange',()=>{if(document.hidden&&(stream||starting)){stop();$('rules').checked=false;updateButtons();status('Kamera beim Verlassen der Seite gestoppt. Bitte erneut starten.')}});
+$('live').onclick=()=>switchMode('delay');$('pause').onclick=pause;$('back').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('rewind').onclick=()=>seek(cursor-5000);$('play').onclick=()=>{if(!frames.length)return;if(mode==='play'){pause();return}switchMode('play')};$('delay').oninput=()=>{$('delayValue').textContent=$('delay').value+' s';if(stream)switchMode('delay')};$('speed').onchange=updateButtons;$('timeline').oninput=()=>{if(frames.length)seek(activeFrames()[0].t+ +$('timeline').value*1000)};window.addEventListener('pagehide',stop);document.addEventListener('visibilitychange',()=>{if(document.hidden&&(stream||starting)){stop();$('rules').checked=false;updateButtons();status('Kamera beim Verlassen der Seite gestoppt. Bitte erneut starten.')}});
 function point(e){const r=ink.getBoundingClientRect();return {x:Math.max(0,Math.min(ink.width,(e.clientX-r.left)*ink.width/r.width)),y:Math.max(0,Math.min(ink.height,(e.clientY-r.top)*ink.height/r.height))}}
 function path(pts){if(!pts.length)return;ic.beginPath();ic.moveTo(pts[0].x,pts[0].y);for(const p of pts.slice(1))ic.lineTo(p.x,p.y);ic.stroke()}
 function paint(m){const p=m.p[0],q=m.p.at(-1);ic.strokeStyle=ic.fillStyle=m.color;ic.lineWidth=Math.max(2,ink.width/240);ic.lineCap='round';ic.lineJoin='round';if(m.tool==='pen'||m.tool==='line')path(m.p);else if(m.tool==='circle'){ic.beginPath();ic.ellipse((p.x+q.x)/2,(p.y+q.y)/2,Math.max(.1,Math.abs(p.x-q.x)/2),Math.max(.1,Math.abs(p.y-q.y)/2),0,0,2*Math.PI);ic.stroke()}else if(m.tool==='arrow'){path(m.p);const a=Math.atan2(q.y-p.y,q.x-p.x),l=Math.max(9,ink.width/45);path([{x:q.x-l*Math.cos(a-.5),y:q.y-l*Math.sin(a-.5)},q,{x:q.x-l*Math.cos(a+.5),y:q.y-l*Math.sin(a+.5)}])}else if(m.tool==='angle'){path(m.p);for(const v of m.p){ic.beginPath();ic.arc(v.x,v.y,3,0,2*Math.PI);ic.fill()}if(m.p.length===3){const [a,b,c]=m.p,u={x:a.x-b.x,y:a.y-b.y},v={x:c.x-b.x,y:c.y-b.y},n=Math.hypot(u.x,u.y)*Math.hypot(v.x,v.y);if(n>0){let aa=Math.atan2(u.y,u.x),bb=Math.atan2(v.y,v.x),d=((bb-aa+3*Math.PI)%(2*Math.PI))-Math.PI;ic.beginPath();ic.arc(b.x,b.y,Math.max(8,Math.min(24,Math.hypot(u.x,u.y)/2,Math.hypot(v.x,v.y)/2)),aa,aa+d,d<0);ic.stroke();ic.font=`bold ${Math.max(13,ink.width/35)}px system-ui`;ic.strokeStyle='#080b10';ic.lineWidth=4;let label=Math.round(Math.acos(Math.max(-1,Math.min(1,(u.x*v.x+u.y*v.y)/n)))*180/Math.PI)+'°';ic.strokeText(label,b.x+9,b.y-9);ic.fillText(label,b.x+9,b.y-9)}}}}
@@ -101,3 +101,66 @@ window.addEventListener('pagehide',releaseDrawing);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseDrawing()});
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;anglePts=[];draft=null;drawing=false;document.querySelectorAll('[data-tool]').forEach(x=>x.setAttribute('aria-pressed',x===b));redrawInk()});$('undo').onclick=()=>{if(anglePts.length)anglePts.pop();else marks.pop();redrawInk()};$('clear').onclick=resetMarks;
 updateButtons();navigator.mediaDevices?.addEventListener?.('devicechange',()=>{if(stream)cameras()});if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)status('Kamerazugriff hier nicht verfügbar. Öffne die veröffentlichte HTTPS-Adresse direkt in Safari, Chrome oder Edge.',true);
+
+/* Beta fullscreen analysis: same video canvases, same buffer and drawing tools. */
+(()=>{
+ const app=$('app'),stage=$('stage'),view=$('focusView'),dock=$('focusDock'),hide=$('focusHide'),tools=$('focusTools'),toolbox=$('focusToolbox'),timeline=$('focusTimeline');
+ const top=stage.querySelector('.focus-top'),actions=[...stage.querySelectorAll('[data-focus-action]')],toolsButtons=[...stage.querySelectorAll('[data-focus-tool]')];
+ let active=false, native=false, priorY=0, collapsed=false;
+ function sync(){
+   if(!active)return;
+   const list=activeFrames(), first=list[0]?.t,last=list.at(-1)?.t;
+   $('focusStatus').textContent=mode==='paused'?'Stoppbild':mode==='play'?'Wiedergabe':mode==='delay'?'Delay '+$('delay').value+' s':'Kamera aus';
+   for(const b of actions){const orig=$(b.dataset.focusAction);b.disabled=orig.disabled;b.setAttribute('aria-pressed',orig.getAttribute('aria-pressed')||'false')}
+   for(const b of toolsButtons){b.setAttribute('aria-pressed',String(tool===b.dataset.focusTool));b.disabled=!shown}
+   timeline.disabled=list.length<2;timeline.max=list.length>1?Math.max(.01,(last-first)/1000):1;
+   timeline.value=list.length?Math.min(+timeline.max,Math.max(0,(cursor-first)/1000)):0;
+   $('focusTime').textContent=list.length?'−'+(Math.max(0,last-cursor)/1000).toFixed(1).replace('.',',')+' s':'–';
+   $('focusSpeed').value=$('speed').value;$('focusColor').value=$('color').value;
+   $('focusUndo').disabled=$('focusClear').disabled=!shown;
+ }
+ function fit(){
+   if(!active)return;
+   const ratio=pic.width/pic.height||16/9;
+   const w=Math.min(view.clientWidth,view.clientHeight*ratio);
+   if(w>0)$('screen').style.setProperty('--focus-width',Math.floor(w)+'px');
+ }
+ function setDock(on){collapsed=!on;dock.hidden=!on;hide.textContent=on?'Leiste aus':'Leiste ein';hide.setAttribute('aria-expanded',String(on));fit()}
+ function setTools(on){toolbox.hidden=!on;tools.setAttribute('aria-expanded',String(on));fit()}
+ function leave(){
+   if(!active)return;
+   active=false;native=false;stage.classList.remove('analysis-fullscreen');document.documentElement.classList.remove('analysis-locked');
+   top.hidden=true;dock.hidden=true;toolbox.hidden=true;$('screen').style.removeProperty('--focus-width');$('full').textContent='⛶ Vollbild';
+   window.scrollTo(0,priorY);
+ }
+ async function exit(){
+   if(document.fullscreenElement===stage){try{await document.exitFullscreen()}catch{}}
+   leave();
+ }
+ async function enter(){
+   if(active){await exit();return}
+   if(!stream){status('Bitte zuerst die Kamera starten und dann Vollbild wählen.');return}
+   priorY=window.scrollY;active=true;native=false;stage.classList.add('analysis-fullscreen');document.documentElement.classList.add('analysis-locked');
+   top.hidden=false;setTools(false);setDock(true);$('full').textContent='⛶ Vollbild verlassen';sync();fit();
+   // Keep iPhone in the CSS view; native element fullscreen isn't consistently available there.
+   if(!/iPhone|iPod/i.test(navigator.userAgent)&&stage.requestFullscreen){
+     try{await stage.requestFullscreen();if(active)native=document.fullscreenElement===stage;else if(document.fullscreenElement===stage)await document.exitFullscreen()}catch{}
+   }
+   if(active)fit();
+ }
+ $('full').onclick=enter;$('focusExit').onclick=exit;
+ $('focusStop').onclick=()=>{$('stop').click();exit()};
+ hide.onclick=()=>setDock(collapsed);tools.onclick=()=>setTools(toolbox.hidden);
+ for(const b of actions)b.onclick=()=>{$(b.dataset.focusAction).click();sync()};
+ for(const b of toolsButtons)b.onclick=()=>{document.querySelector('[data-tool="'+b.dataset.focusTool+'"]').click();sync()};
+ $('focusSpeed').onchange=()=>{$('speed').value=$('focusSpeed').value;$('speed').dispatchEvent(new Event('change'));sync()};
+ $('focusColor').oninput=()=>{$('color').value=$('focusColor').value;sync()};
+ $('focusUndo').onclick=()=>{$('undo').click();sync()};$('focusClear').onclick=()=>{$('clear').click();sync()};
+ timeline.oninput=()=>{const list=activeFrames();if(list.length>1)seek(list[0].t+Number(timeline.value)*1000);sync()};
+ document.addEventListener('fullscreenchange',()=>{if(!active)return;if(document.fullscreenElement===stage){native=true;fit()}else if(native)leave()});
+ document.addEventListener('keydown',e=>{if(active&&e.key==='Escape'){e.preventDefault();exit()}});
+ window.addEventListener('sportanalyse:state',()=>{if(active&&!stream)exit();else sync()});
+ window.addEventListener('resize',fit);if(window.visualViewport)window.visualViewport.addEventListener('resize',fit);
+ if(typeof ResizeObserver==='function')new ResizeObserver(fit).observe(view);
+ window.addEventListener('pagehide',leave);
+})();
