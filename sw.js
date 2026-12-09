@@ -1,6 +1,6 @@
 'use strict';
 const PREFIX = 'sportanalyse-' + self.registration.scope + '-';
-const CACHE = PREFIX + '4.3.0-beta.4';
+const CACHE = PREFIX + '4.4.0-beta.5';
 const root = new URL('./', self.location.href);
 const files = ['index.html','app.css','app.js','pwa.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','maskable-512.png','sequence.js','sequence.css'];
 const urls = files.map(f => new URL(f,root).href);

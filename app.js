@@ -106,7 +106,7 @@ updateButtons();navigator.mediaDevices?.addEventListener?.('devicechange',()=>{i
 (()=>{
  const app=$('app'),stage=$('stage'),view=$('focusView'),dock=$('focusDock'),hide=$('focusHide'),tools=$('focusTools'),toolbox=$('focusToolbox'),timeline=$('focusTimeline');
  const top=stage.querySelector('.focus-top'),actions=[...stage.querySelectorAll('[data-focus-action]')],toolsButtons=[...stage.querySelectorAll('[data-focus-tool]')];
- let active=false, native=false, priorY=0, collapsed=false;
+ let active=false, native=false, priorY=0, collapsed=false, fill=true;
  function sync(){
    if(!active)return;
    const list=activeFrames(), first=list[0]?.t,last=list.at(-1)?.t;
@@ -119,18 +119,27 @@ updateButtons();navigator.mediaDevices?.addEventListener?.('devicechange',()=>{i
    $('focusSpeed').value=$('speed').value;$('focusColor').value=$('color').value;
    $('focusUndo').disabled=$('focusClear').disabled=!shown;
  }
+ function focusSize(vw,vh,w,h,cover){
+   if(!(vw>0&&vh>0&&w>0&&h>0))return null;
+   const scale=(cover?Math.max:Math.min)(vw/w,vh/h);
+   return {width:w*scale,height:h*scale};
+ }
  function fit(){
    if(!active)return;
-   const ratio=pic.width/pic.height||16/9;
-   const w=Math.min(view.clientWidth,view.clientHeight*ratio);
-   if(w>0)$('screen').style.setProperty('--focus-width',Math.floor(w)+'px');
+   const size=focusSize(view.clientWidth,view.clientHeight,pic.width,pic.height,fill);
+   if(!size)return;
+   const screen=$('screen');
+   screen.style.setProperty('--focus-width',size.width+'px');
+   screen.style.setProperty('--focus-height',size.height+'px');
+   $('focusFit').textContent=fill?'Ganzes Bild':'Ausfüllen';
+   $('focusFit').setAttribute('aria-pressed',String(!fill));
  }
  function setDock(on){collapsed=!on;dock.hidden=!on;hide.textContent=on?'Leiste aus':'Leiste ein';hide.setAttribute('aria-expanded',String(on));fit()}
  function setTools(on){toolbox.hidden=!on;tools.setAttribute('aria-expanded',String(on));fit()}
  function leave(){
    if(!active)return;
    active=false;native=false;stage.classList.remove('analysis-fullscreen');document.documentElement.classList.remove('analysis-locked');
-   top.hidden=true;dock.hidden=true;toolbox.hidden=true;$('screen').style.removeProperty('--focus-width');$('full').textContent='⛶ Vollbild';
+   top.hidden=true;dock.hidden=true;toolbox.hidden=true;$('screen').style.removeProperty('--focus-width');$('screen').style.removeProperty('--focus-height');$('full').textContent='⛶ Vollbild';
    window.scrollTo(0,priorY);
  }
  async function exit(){
@@ -140,7 +149,7 @@ updateButtons();navigator.mediaDevices?.addEventListener?.('devicechange',()=>{i
  async function enter(){
    if(active){await exit();return}
    if(!stream){status('Bitte zuerst die Kamera starten und dann Vollbild wählen.');return}
-   priorY=window.scrollY;active=true;native=false;stage.classList.add('analysis-fullscreen');document.documentElement.classList.add('analysis-locked');
+   priorY=window.scrollY;active=true;native=false;fill=true;stage.classList.add('analysis-fullscreen');document.documentElement.classList.add('analysis-locked');
    top.hidden=false;setTools(false);setDock(true);$('full').textContent='⛶ Vollbild verlassen';sync();fit();
    // Keep iPhone in the CSS view; native element fullscreen isn't consistently available there.
    if(!/iPhone|iPod/i.test(navigator.userAgent)&&stage.requestFullscreen){
@@ -150,7 +159,7 @@ updateButtons();navigator.mediaDevices?.addEventListener?.('devicechange',()=>{i
  }
  $('full').onclick=enter;$('focusExit').onclick=exit;
  $('focusStop').onclick=()=>{$('stop').click();exit()};
- hide.onclick=()=>setDock(collapsed);tools.onclick=()=>setTools(toolbox.hidden);
+ $('focusFit').onclick=()=>{fill=!fill;fit()};hide.onclick=()=>setDock(collapsed);tools.onclick=()=>setTools(toolbox.hidden);
  for(const b of actions)b.onclick=()=>{$(b.dataset.focusAction).click();sync()};
  for(const b of toolsButtons)b.onclick=()=>{document.querySelector('[data-tool="'+b.dataset.focusTool+'"]').click();sync()};
  $('focusSpeed').onchange=()=>{$('speed').value=$('focusSpeed').value;$('speed').dispatchEvent(new Event('change'));sync()};
@@ -159,8 +168,8 @@ updateButtons();navigator.mediaDevices?.addEventListener?.('devicechange',()=>{i
  timeline.oninput=()=>{const list=activeFrames();if(list.length>1)seek(list[0].t+Number(timeline.value)*1000);sync()};
  document.addEventListener('fullscreenchange',()=>{if(!active)return;if(document.fullscreenElement===stage){native=true;fit()}else if(native)leave()});
  document.addEventListener('keydown',e=>{if(active&&e.key==='Escape'){e.preventDefault();exit()}});
- window.addEventListener('sportanalyse:state',()=>{if(active&&!stream)exit();else sync()});
- window.addEventListener('resize',fit);if(window.visualViewport)window.visualViewport.addEventListener('resize',fit);
+ window.addEventListener('sportanalyse:state',()=>{if(active&&!stream)exit();else {sync();fit()}});
+ window.addEventListener('resize',fit);video.addEventListener('resize',fit);if(window.visualViewport)window.visualViewport.addEventListener('resize',fit);
  if(typeof ResizeObserver==='function')new ResizeObserver(fit).observe(view);
  window.addEventListener('pagehide',leave);
 })();
